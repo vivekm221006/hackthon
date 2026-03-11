@@ -12,6 +12,8 @@ _EV_COST_PER_10PCT = 50_000          # cost per 10 % EV adoption
 _REMOTE_SAVINGS_PER_DAY = 30_000     # savings per remote day/week/year
 _RENEWABLE_COST_PER_10PCT = 25_000   # cost per 10 % renewable investment
 _SUPPLY_SAVINGS_PER_10PCT = 20_000   # savings per 10 % supply-chain opt
+_CONTINUOUS_IMPROVEMENT_RATE = 0.005  # 0.5 % additional annual efficiency gain
+_ANNUAL_ESCALATION_RATE = 0.02        # 2 % annual savings escalation
 
 
 def _annual_reduction_rate(params: SimulationParams) -> float:
@@ -62,20 +64,19 @@ def run_simulation(params: SimulationParams) -> SimulationResult:
     base = params.baseline_co2e_tonnes
     rate = _annual_reduction_rate(params)
     annual_savings = _annual_net_savings(params)
-    continuous_improvement = 0.005  # 0.5 % additional annual efficiency gain
 
     projections: list[YearProjection] = []
     cumulative_savings = 0.0
 
     for n in range(1, 6):
         # Compound reduction with continuous improvement bonus
-        effective_rate = rate + (n - 1) * continuous_improvement
+        effective_rate = rate + (n - 1) * _CONTINUOUS_IMPROVEMENT_RATE
         effective_rate = min(effective_rate, 0.95)
 
         co2e = round(base * ((1 - effective_rate) ** n), 4)
         co2e = max(co2e, 0.0)
 
-        cumulative_savings += annual_savings * (1 + (n - 1) * 0.02)  # 2 % escalation
+        cumulative_savings += annual_savings * (1 + (n - 1) * _ANNUAL_ESCALATION_RATE)
         reduction_pct = round((1 - co2e / base) * 100, 2) if base > 0 else 0.0
 
         projections.append(

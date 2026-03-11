@@ -8,6 +8,8 @@ from pathlib import Path
 
 logger = logging.getLogger(__name__)
 
+_SUPPORTED_IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".tiff", ".tif", ".bmp", ".gif", ".webp"}
+
 
 def process_image(image_path: str) -> str:
     """Run Tesseract OCR on an image file and return extracted text."""
@@ -53,10 +55,7 @@ def process_file(file_path: str, file_type: str) -> str:
     if is_pdf:
         return process_pdf(file_path)
 
-    image_mime_prefixes = ("image/",)
-    image_extensions = {".jpg", ".jpeg", ".png", ".tiff", ".tif", ".bmp", ".gif", ".webp"}
-
-    if any(file_type.startswith(p) for p in image_mime_prefixes) or suffix in image_extensions:
+    if file_type.startswith("image/") or suffix in _SUPPORTED_IMAGE_EXTENSIONS:
         return process_image(file_path)
 
     logger.warning("Unsupported file type '%s' for path %s", file_type, file_path)

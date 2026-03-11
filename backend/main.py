@@ -2,6 +2,7 @@
 EcoMetrics AI – FastAPI backend entry point.
 """
 
+import json
 import logging
 import os
 import tempfile
@@ -25,8 +26,6 @@ from models import (
 )
 from ocr_processor import process_file
 from simulation_engine import run_simulation
-
-import json
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
