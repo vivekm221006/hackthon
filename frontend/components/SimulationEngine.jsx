@@ -32,9 +32,18 @@ function clientSideSimulate({ evAdoption, remoteWork, renewableEnergy, supplyCha
     baselineTrajectory.push(baselineVal);
   }
 
+  // Breakeven thresholds: >5%/yr reduction → 2yr payback; >2%/yr → 3yr; else 4yr
+  // Based on typical capex amortisation for fleet/energy initiatives
+  const BREAKEVEN_FAST_THRESHOLD = 0.05;   // ≥5% annual reduction → 2-year payback
+  const BREAKEVEN_MEDIUM_THRESHOLD = 0.02; // ≥2% annual reduction → 3-year payback
+
   const totalReduction = baseline - trajectory[4].projected;
   const cumulativeSavings = trajectory.reduce((acc, t) => acc + (baseline - t.projected) * 45, 0); // $45/tonne carbon price
-  const breakeven = annualReductionRate > 0.05 ? 2 : annualReductionRate > 0.02 ? 3 : 4;
+  const breakeven = annualReductionRate > BREAKEVEN_FAST_THRESHOLD
+    ? 2
+    : annualReductionRate > BREAKEVEN_MEDIUM_THRESHOLD
+      ? 3
+      : 4;
 
   return {
     trajectory,
