@@ -82,11 +82,20 @@ EMISSION_FACTORS: dict[str, dict] = {
 }
 
 
-def calculate_co2e(source_type: str, amount: float, unit: str) -> float:  # noqa: ARG001
-    """Return kg CO2e for a given emission source and amount."""
+def calculate_co2e(source_type: str, amount: float, unit: str) -> float:
+    """Return kg CO2e for a given emission source and amount.
+
+    Validates that *unit* matches the canonical unit stored in EMISSION_FACTORS
+    so callers cannot silently pass the wrong measurement unit.
+    """
     entry = EMISSION_FACTORS.get(source_type)
     if entry is None:
         raise ValueError(f"Unknown source type: '{source_type}'")
+    if unit != entry["unit"]:
+        raise ValueError(
+            f"Unexpected unit '{unit}' for source_type '{source_type}'. "
+            f"Expected '{entry['unit']}'."
+        )
     return round(entry["factor"] * amount, 4)
 
 

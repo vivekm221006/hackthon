@@ -103,7 +103,6 @@ async def delete_emission(record_id: int, db: AsyncSession = Depends(get_db)):
 
 def _build_mock_records() -> list[dict]:
     """Return hardcoded realistic company emission records (~500 t CO2e)."""
-    base_year = datetime.now(timezone.utc).year
 
     # Core annual records
     annual = [
@@ -117,6 +116,7 @@ def _build_mock_records() -> list[dict]:
     ]
 
     # Monthly electricity records with seasonal variation (Jan–Dec)
+    current_year = datetime.now(timezone.utc).year
     monthly_base_kwh = 4_000
     seasonal_factors = [1.15, 1.10, 1.0, 0.95, 0.90, 0.85, 0.85, 0.90, 0.95, 1.0, 1.05, 1.15]
     month_names = [
@@ -130,7 +130,7 @@ def _build_mock_records() -> list[dict]:
             "amount": round(monthly_base_kwh * seasonal_factors[i], 1),
             "unit": "kWh",
             "company_id": "DEMO-CORP",
-            "source_file": f"{base_year}-{month_names[i]}-utility-bill.pdf",
+            "source_file": f"{current_year}-{month_names[i]}-utility-bill.pdf",
         }
         for i in range(12)
     ]

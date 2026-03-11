@@ -15,42 +15,48 @@ import { Sliders, Play, TrendingDown, DollarSign, Calendar, Info } from 'lucide-
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
 
+// ── Client-side simulation constants ────────────────────────────────────────
+// Annual reduction contribution from each lever (fraction of total baseline)
+const EV_REDUCTION_PER_PCT = 0.0018;       // 18% total at 100%
+const REMOTE_REDUCTION_PER_DAY = 0.024;   // 12% total at 5 days/wk
+const RENEWABLE_REDUCTION_PER_PCT = 0.0022; // 22% total at 100%
+const SUPPLY_REDUCTION_PER_PCT = 0.0015;   // 15% total at 100%
+const BIZ_AS_USUAL_GROWTH = 0.02;         // 2% annual emissions growth
+const CARBON_PRICE_PER_TONNE = 45;        // USD/tonne for savings estimate
+
 function clientSideSimulate({ evAdoption, remoteWork, renewableEnergy, supplyChain, baseline }) {
-  const evReduction = evAdoption / 100 * 0.18;
-  const remoteReduction = (remoteWork / 5) * 0.12;
-  const renewableReduction = renewableEnergy / 100 * 0.22;
-  const supplyReduction = supplyChain / 100 * 0.15;
-  const annualReductionRate = evReduction + remoteReduction + renewableReduction + supplyReduction;
+  const annualReductionRate =
+    evAdoption * EV_REDUCTION_PER_PCT +
+    remoteWork * REMOTE_REDUCTION_PER_DAY +
+    renewableEnergy * RENEWABLE_REDUCTION_PER_PCT +
+    supplyChain * SUPPLY_REDUCTION_PER_PCT;
 
   const trajectory = [];
-  const baselineTrajectory = [];
+  let cumulativeSavings = 0;
+  let breakevenYear = 5; // default: not reached in window
 
   for (let year = 1; year <= 5; year++) {
     const projected = baseline * Math.pow(1 - annualReductionRate, year);
-    const baselineVal = baseline * Math.pow(1.02, year); // business-as-usual 2% growth
-    trajectory.push({ year: `Year ${year}`, projected: Math.round(projected * 10) / 10, baseline: Math.round(baselineVal * 10) / 10 });
-    baselineTrajectory.push(baselineVal);
+    const baselineVal = baseline * Math.pow(1 + BIZ_AS_USUAL_GROWTH, year);
+    const yearSavings = (baseline - projected) * CARBON_PRICE_PER_TONNE;
+    cumulativeSavings += yearSavings;
+    if (cumulativeSavings > 0 && breakevenYear === 5 && year < 5) {
+      breakevenYear = year;
+    }
+    trajectory.push({
+      year: `Year ${year}`,
+      projected: Math.round(projected * 10) / 10,
+      baseline: Math.round(baselineVal * 10) / 10,
+    });
   }
 
-  // Breakeven thresholds: >5%/yr reduction → 2yr payback; >2%/yr → 3yr; else 4yr
-  // Based on typical capex amortisation for fleet/energy initiatives
-  const BREAKEVEN_FAST_THRESHOLD = 0.05;   // ≥5% annual reduction → 2-year payback
-  const BREAKEVEN_MEDIUM_THRESHOLD = 0.02; // ≥2% annual reduction → 3-year payback
-
   const totalReduction = baseline - trajectory[4].projected;
-  const cumulativeSavings = trajectory.reduce((acc, t) => acc + (baseline - t.projected) * 45, 0); // $45/tonne carbon price
-  const breakeven = annualReductionRate > BREAKEVEN_FAST_THRESHOLD
-    ? 2
-    : annualReductionRate > BREAKEVEN_MEDIUM_THRESHOLD
-      ? 3
-      : 4;
-
   return {
     trajectory,
     summary: {
       total_reduction: Math.round(totalReduction * 10) / 10,
-      cumulative_savings: Math.round(cumulativeSavings / 1000), // in thousands
-      breakeven_year: breakeven,
+      cumulative_savings: Math.round(cumulativeSavings / 1000),
+      breakeven_year: breakevenYear,
       reduction_pct: Math.round(annualReductionRate * 100 * 10) / 10,
     },
   };
@@ -123,17 +129,36 @@ export default function SimulationEngine({ initialBaseline = 500 }) {
 
   const runSimulation = useCallback(async () => {
     setLoading(true);
+    // Field names must match the backend SimulationParams model exactly
     const params = {
-      ev_adoption: evAdoption,
-      remote_work: remoteWork,
-      renewable_energy: renewableEnergy,
-      supply_chain: supplyChain,
-      baseline_co2e: baseline,
+      ev_fleet_pct: evAdoption,
+      remote_work_days: remoteWork,
+      renewable_energy_pct: renewableEnergy,
+      supply_chain_opt_pct: supplyChain,
+      baseline_co2e_tonnes: baseline,
     };
 
     try {
-      const res = await axios.post(`${API_URL}/api/simulate`, params, { timeout: 5000 });
-      setResults(res.data);
+      const res = await axios.post(`${API_URL}/api/simulate`, params, { timeout: 8000 });
+      const data = res.data;
+      // Map backend response format to what the display layer expects
+      const trajectory = data.year_projections.map((yp) => ({
+        year: `Year ${yp.year}`,
+        projected: Math.round(yp.co2e_tonnes * 10) / 10,
+        baseline: Math.round(baseline * Math.pow(1.02, yp.year) * 10) / 10,
+      }));
+      const finalYear = data.year_projections[data.year_projections.length - 1];
+      // Find the first year where cumulative cost savings are positive
+      const breakevenYear = data.year_projections.find((yp) => yp.cost_savings_usd > 0)?.year ?? 5;
+      setResults({
+        trajectory,
+        summary: {
+          total_reduction: Math.round((baseline - finalYear.co2e_tonnes) * 10) / 10,
+          cumulative_savings: Math.round(data.total_cost_savings_usd / 1000),
+          breakeven_year: breakevenYear,
+          reduction_pct: Math.round(data.total_reduction_pct * 10) / 10,
+        },
+      });
     } catch {
       // Client-side fallback
       await new Promise((r) => setTimeout(r, 600));

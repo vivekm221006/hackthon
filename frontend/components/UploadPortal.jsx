@@ -9,9 +9,9 @@ const MOCK_UPLOAD_RESULT = {
   success: true,
   ocr_text: 'Invoice #2024-0892\nElectricity Usage: 9,400 kWh\nNatural Gas: 520 therms\nDiesel (fleet): 1,800 litres\nTotal bill: $4,210.00\nPeriod: June 2024',
   records: [
-    { id: Date.now(), source_type: 'electricity', scope: 2, amount: 9400, unit: 'kWh', co2e_kg: 3572, date: new Date().toISOString().split('T')[0] },
-    { id: Date.now() + 1, source_type: 'natural_gas', scope: 1, amount: 520, unit: 'therms', co2e_kg: 2758, date: new Date().toISOString().split('T')[0] },
-    { id: Date.now() + 2, source_type: 'diesel', scope: 1, amount: 1800, unit: 'litres', co2e_kg: 4806, date: new Date().toISOString().split('T')[0] },
+    { id: 'mock-1', source_type: 'electricity', scope: 2, amount: 9400, unit: 'kWh', co2e_kg: 3572, date: new Date().toISOString().split('T')[0] },
+    { id: 'mock-2', source_type: 'natural_gas', scope: 1, amount: 520, unit: 'therms', co2e_kg: 2758, date: new Date().toISOString().split('T')[0] },
+    { id: 'mock-3', source_type: 'diesel', scope: 1, amount: 1800, unit: 'litres', co2e_kg: 4806, date: new Date().toISOString().split('T')[0] },
   ],
   total_co2e_kg: 11136,
 };

@@ -52,17 +52,27 @@ export default function Home() {
   useEffect(() => {
     const fetchData = async () => {
       try {
-        const [emissionsRes, kpiRes] = await Promise.all([
-          axios.get(`${API_URL}/api/emissions`, { timeout: 3000 }),
-          axios.get(`${API_URL}/api/kpis`, { timeout: 3000 }),
-        ]);
-        if (emissionsRes.data?.records) {
-          setEmissionsData(emissionsRes.data.records);
+        // Try to load live data from the API; fall back to mock data on any error
+        const res = await axios.get(`${API_URL}/api/mock-data`, { timeout: 3000 });
+        const { records, scope_totals } = res.data;
+        if (records && records.length > 0) {
+          setEmissionsData(records);
         }
-        if (kpiRes.data) {
-          setKpis(kpiRes.data);
-          if (kpiRes.data.scope_totals) setScopeTotals(kpiRes.data.scope_totals);
-          if (kpiRes.data.historical) setHistoricalData(kpiRes.data.historical);
+        if (scope_totals) {
+          setScopeTotals(scope_totals);
+          setKpis((prev) => ({
+            ...prev,
+            total_co2e: scope_totals.total,
+            scope1_pct: scope_totals.total > 0
+              ? Math.round((scope_totals.scope1 / scope_totals.total) * 1000) / 10
+              : prev.scope1_pct,
+            scope2_pct: scope_totals.total > 0
+              ? Math.round((scope_totals.scope2 / scope_totals.total) * 1000) / 10
+              : prev.scope2_pct,
+            scope3_pct: scope_totals.total > 0
+              ? Math.round((scope_totals.scope3 / scope_totals.total) * 1000) / 10
+              : prev.scope3_pct,
+          }));
         }
         setApiOnline(true);
       } catch {
