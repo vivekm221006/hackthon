@@ -1,3 +1,5 @@
 backend/__pycache__/
 backend/ecometrics.db
 backend/.env
+frontend/.next
+frontend/node_modules
